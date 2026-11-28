@@ -6,7 +6,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "yxi166631-svg",
-    "version": "1.1.8",
+    "version": "1.1.9",
     "auto_update": false,
-    "description": "SillyTavern 聊天记录瘦身与备份管理。历史快照、历史表格数据和 swipe 元数据默认保留，清理需显式启用。"
+    "description": "SillyTavern 聊天记录瘦身与备份管理。正文和纪要表数据默认保留；历史快照与历史生成上下文默认清理，其他规则需显式启用。"
 }

@@ -11,8 +11,8 @@
 
     const DEFAULT_SETTINGS = {
         rules: {
-            lwbSnapHistory: false, lwbSnapKeep: 2,
-            catgodOracleHistory: false, catgodOracleKeep: 3,
+            lwbSnapHistory: true, lwbSnapKeep: 2,
+            catgodOracleHistory: true, catgodOracleKeep: 3,
             hashSheets: false, tableEditMatches: false,
             acuOriginalContent: false, trimSwipeInfo: false,
             dropEmptyDuplicate: false,
@@ -20,7 +20,7 @@
         overwrite: false,
         backup: true,
         keepBak: 1,
-        settingsVersion: 2,
+        settingsVersion: 3,
     };
 
     const HELP_TEXTS = {
@@ -54,11 +54,11 @@
         },
         lwbSnap: {
             title: 'LWB_SNAP 历史快照（小白X变量快照）',
-            body: 'LittleWhiteBox 会在 LWB_SNAP 中保存按消息索引的变量和规则快照。清理较早快照会减少历史楼层的回滚能力；默认关闭清理。若只想保留最近状态，可手动开启并设置保留数量。',
+            body: 'LittleWhiteBox 会在 LWB_SNAP 中保存按消息索引的变量和规则快照。清理较早快照会减少历史楼层的回滚能力；默认开启清理，保留最近状态。若需要保留更早状态，可手动关闭或提高保留数量。',
         },
         catgodOracle: {
             title: 'catgod_oracle 历史上下文',
-            body: '记录 AI 回复当时的提示词上下文。删除较早记录会失去回看或排查旧回复的材料；默认关闭清理，可手动开启并设置保留数量。',
+            body: '记录 AI 回复当时的提示词上下文。删除较早记录会失去回看或排查旧回复的材料；默认开启清理；若要保留较早上下文，可关闭或提高保留数量。',
         },
         hashSheets: {
             title: 'hash_sheets 表格历史数据',
@@ -92,7 +92,7 @@
         overwrite: false,
         backup: true,
         keepBak: 1,
-        settingsVersion: 2,
+        settingsVersion: 3,
         selected: new Set(),
         scopeCharacter: null,
         scopeLabel: '',
@@ -123,12 +123,14 @@
             STATE.overwrite = !!saved.overwrite;
             STATE.backup = saved.backup !== false;
             STATE.keepBak = Math.max(1, Number(saved.keepBak ?? 1));
-            if (settingsVersion < 2) {
-                // Earlier releases enabled destructive history cleanup by default. Move those defaults to opt-in once.
-                for (const key of ['lwbSnapHistory', 'catgodOracleHistory', 'hashSheets', 'tableEditMatches', 'acuOriginalContent', 'trimSwipeInfo']) {
+            if (settingsVersion < 3) {
+                // v1.1.9 defaults to removing old history snapshots and generated context.
+                STATE.rules.lwbSnapHistory = true;
+                STATE.rules.catgodOracleHistory = true;
+                for (const key of ['hashSheets', 'tableEditMatches', 'acuOriginalContent', 'trimSwipeInfo']) {
                     STATE.rules[key] = false;
                 }
-                STATE.settingsVersion = 2;
+                STATE.settingsVersion = 3;
                 saveSettings();
             } else {
                 STATE.settingsVersion = settingsVersion;
@@ -570,10 +572,10 @@
               <div class="cs-rules-grid">
                 <label class="cs-chk"><input type="checkbox" id="cs-r-lwb" checked> LWB_SNAP 历史快照，保留 <input type="number" id="cs-keep-lwb" value="2" min="0" max="50" class="cs-num"> ${qBtn('lwbSnap')}</label>
                 <label class="cs-chk"><input type="checkbox" id="cs-r-oracle" checked> catgod_oracle 历史上下文，保留最新 <input type="number" id="cs-keep-oracle" value="3" min="0" max="100" class="cs-num"> 条 ${qBtn('catgodOracle')}</label>
-                <label class="cs-chk"><input type="checkbox" id="cs-r-hash" checked> hash_sheets 表格哈希缓存 ${qBtn('hashSheets')}</label>
-                <label class="cs-chk"><input type="checkbox" id="cs-r-tem" checked> tableEditMatches 编辑追踪 ${qBtn('tableEditMatches')}</label>
-                <label class="cs-chk"><input type="checkbox" id="cs-r-acu" checked> _acu_original_content 原文备份 ${qBtn('acuOriginalContent')}</label>
-                <label class="cs-chk"><input type="checkbox" id="cs-r-swipe" checked> swipe_info 只留当前 ${qBtn('trimSwipeInfo')}</label>
+                <label class="cs-chk"><input type="checkbox" id="cs-r-hash"> hash_sheets 表格哈希缓存 ${qBtn('hashSheets')}</label>
+                <label class="cs-chk"><input type="checkbox" id="cs-r-tem"> tableEditMatches 编辑追踪 ${qBtn('tableEditMatches')}</label>
+                <label class="cs-chk"><input type="checkbox" id="cs-r-acu"> _acu_original_content 原文备份 ${qBtn('acuOriginalContent')}</label>
+                <label class="cs-chk"><input type="checkbox" id="cs-r-swipe"> swipe_info 只留当前 ${qBtn('trimSwipeInfo')}</label>
                 <label class="cs-chk"><input type="checkbox" id="cs-r-dup"> 空消息 / 完全重复消息 <span class="cs-warn">(会减条目)</span> ${qBtn('dropEmptyDuplicate')}</label>
               </div>
             </details>

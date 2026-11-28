@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
 const DATA_DIR = path.join(ROOT, 'data');
-const VERSION = '1.1.8';
+const VERSION = '1.1.9';
 
 export const info = {
     id: 'chat-slimmer',
@@ -24,9 +24,9 @@ export const info = {
 /* ─────────────────────────── 规则 ─────────────────────────── */
 
 export const DEFAULT_RULES = {
-    lwbSnapHistory: false,     // 历史快照清理需手动开启
+    lwbSnapHistory: true,      // 默认清理旧快照，保留最近 N 个
     lwbSnapKeep: 2,
-    catgodOracleHistory: false,// 历史上下文清理需手动开启
+    catgodOracleHistory: true, // 默认清理旧上下文，保留最近 N 条
     catgodOracleKeep: 3,
     hashSheets: false,         // 历史表格数据；默认不清理
     tableEditMatches: false,   // 表格编辑状态；默认不清理
@@ -36,8 +36,8 @@ export const DEFAULT_RULES = {
 };
 
 export const RULES_META = [
-    { key: 'lwbSnapHistory', label: 'LWB_SNAP 历史世界书快照', note: '减少后会丢失较早楼层的变量/规则回滚点；默认保留', risk: 'medium' },
-    { key: 'catgodOracleHistory', label: 'catgod_oracle 历史生成上下文', note: '删除后无法回看较早回复当时的上下文；默认保留', risk: 'medium' },
+    { key: 'lwbSnapHistory', label: 'LWB_SNAP 历史世界书快照', note: '减少后会丢失较早楼层的变量/规则回滚点；默认清理旧快照', risk: 'medium' },
+    { key: 'catgodOracleHistory', label: 'catgod_oracle 历史生成上下文', note: '删除后无法回看较早回复当时的上下文；默认清理旧上下文', risk: 'medium' },
     { key: 'hashSheets', label: 'hash_sheets 历史表格数据', note: '可能保存表格历史；默认不清理', risk: 'medium' },
     { key: 'tableEditMatches', label: 'tableEditMatches 编辑匹配状态', note: '扩展使用的匹配状态；默认不清理', risk: 'low' },
     { key: 'acuOriginalContent', label: '_acu_original_content 原文备份', note: '删除后无法撤销相应历史正文优化；默认保留', risk: 'medium' },
