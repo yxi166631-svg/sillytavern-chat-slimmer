@@ -32,6 +32,15 @@ irm https://raw.githubusercontent.com/yxi166631-svg/sillytavern-chat-slimmer/mai
 
 脚本会提示你输入 SillyTavern 根目录（里面有 `server.js`），然后自动下载并安装服务端和扩展、启用 `enableServerPlugins`。聊天记录不会被读取或修改。若已有旧版插件，安装前会备份到酒馆根目录下的 `.chat-slimmer-backup-时间戳` 文件夹。安装完成后重启 SillyTavern 并刷新网页。
 
+### Android / Termux
+
+如果手机地址是 `http://127.0.0.1:8000`，在手机的 Termux 终端运行：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/yxi166631-svg/sillytavern-chat-slimmer/main/install-termux.sh | bash
+```
+
+按提示输入手机上的 SillyTavern 根目录（包含 `server.js`）和用户目录名，默认是 `default-user`。脚本会备份旧插件及 `config.yaml`，安装前后端并启用 `enableServerPlugins`；聊天文件不会被清理。完成后重启手机上的 SillyTavern，再打开 `http://127.0.0.1:8000/api/plugins/chat-slimmer/health` 验证版本。缺少工具时运行 `pkg install curl unzip`。
 其他 SillyTavern 用户目录可先下载脚本，再传入用户名：
 
 ```powershell
