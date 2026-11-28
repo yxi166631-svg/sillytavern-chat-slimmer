@@ -13,10 +13,26 @@
 - 覆盖模式可先保留 `.pre-slim.bak`。
 - 自动备份支持预演和清理。
 
-## 安装
+## 一键安装（Windows）
+
+安装最新版到 SillyTavern 的 `data/default-user`，在 PowerShell 粘贴这一行：
+
+```powershell
+irm https://raw.githubusercontent.com/yxi166631-svg/sillytavern-chat-slimmer/main/install.ps1 | iex
+```
+
+脚本会提示你输入 SillyTavern 根目录（里面有 `server.js`），然后自动下载并安装服务端和扩展、启用 `enableServerPlugins`。聊天记录不会被读取或修改。若已有旧版插件，安装前会备份到酒馆根目录下的 `.chat-slimmer-backup-时间戳` 文件夹。安装完成后重启 SillyTavern 并刷新网页。
+
+其他 SillyTavern 用户目录可先下载脚本，再传入用户名：
+
+```powershell
+$installer = Join-Path $env:TEMP 'install-chat-slimmer.ps1'; Invoke-WebRequest 'https://raw.githubusercontent.com/yxi166631-svg/sillytavern-chat-slimmer/main/install.ps1' -OutFile $installer; & $installer -TavernPath 'D:\SillyTavern' -User '用户名'
+```
+
+### 手动安装
 
 1. 在 SillyTavern 根目录建立 `plugins/chat-slimmer/`，复制 `server/index.js` 和 `server/package.json`。
-2. 在活动用户目录建立 `data/<user>/extensions/chat-slimmer/`，复制 `extension/index.js`、`extension/manifest.json` 和 `extension/style.css`（常见用户目录为 `default-user`）。
+2. 在活动用户目录建立 `data/<user>/extensions/chat-slimmer/`，复制 `extension/index.js`、`extension/manifest.json` 和 `extension/style.css`。
 3. 在 `config.yaml` 启用 `enableServerPlugins: true`，重启 SillyTavern，再刷新页面。
 
 ## 清理规则详解：逐项用途与影响
