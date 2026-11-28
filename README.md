@@ -34,13 +34,53 @@ irm https://raw.githubusercontent.com/yxi166631-svg/sillytavern-chat-slimmer/mai
 
 ### Android / Termux
 
-如果手机地址是 `http://127.0.0.1:8000`，在手机的 Termux 终端运行：
+适用于酒馆运行在同一部 Android 手机上、通过 `http://127.0.0.1:8000` 访问的情况。安装前先停止 SillyTavern。
+
+#### 1. 进入终端并确认路径
+
+若通过启动菜单运行酒馆，先返回菜单，选择 Termux shell / 退出到终端，直到看到命令提示符。命令要输入 Termux，不是网页地址栏。
+
+检查已知路径：
+
+```bash
+ls -l /root/SillyTavern/server.js /root/SillyTavern/config.yaml
+ls -la /root/SillyTavern/data
+```
+
+第一条应找到两个文件，第二条显示用户目录（常见为 `default-user`）。路径不同就搜索：
+
+```bash
+find / -type f -path '*/SillyTavern/server.js' 2>/dev/null
+```
+
+去掉结果末尾 `/server.js` 即为酒馆根目录。确认根目录含 `server.js`、`config.yaml`、`data/`。
+
+#### 2. 准备并运行安装器
+
+缺少工具时运行 `pkg install curl unzip`；若 root shell 没有 `pkg`，回到平时使用的 Termux 环境安装。先从启动菜单正常停止酒馆，再在 Termux 运行：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/yxi166631-svg/sillytavern-chat-slimmer/main/install-termux.sh | bash
 ```
 
-按提示输入手机上的 SillyTavern 根目录（包含 `server.js`）和用户目录名，默认是 `default-user`。脚本会备份旧插件及 `config.yaml`，安装前后端并启用 `enableServerPlugins`；聊天文件不会被清理。完成后重启手机上的 SillyTavern，再打开 `http://127.0.0.1:8000/api/plugins/chat-slimmer/health` 验证版本。缺少工具时运行 `pkg install curl unzip`。
+按提示输入酒馆根目录，例如 `/root/SillyTavern`。用户名默认 `default-user`：确认 `data/` 下有该目录就按回车，否则输入实际用户目录名。看到 `Chat Slimmer 安装完成。` 表示完成。
+
+安装器将旧插件目录备份到根目录的 `.chat-slimmer-backup-时间戳`，并设置 `enableServerPlugins: true`。这是全局开关，会加载 `plugins/` 下所有服务端插件。它不会清理聊天记录；配置文件在需要修改时会备份。
+
+#### 3. 重启并验证
+
+从原启动菜单重启酒馆，在手机浏览器打开：
+
+```text
+http://127.0.0.1:8000/api/plugins/chat-slimmer/health
+```
+- **health 为 404**：确认目标路径正确、酒馆已重启、`enableServerPlugins` 为 `true`。
+- **下载失败**：检查网络和 GitHub 连通性，保留错误信息及 `.chat-slimmer-backup-*`，不要删备份。
+- **回滚**：停止酒馆，把备份中的服务端和扩展目录放回原位置；如有备份配置，也还原 `config.yaml`，再重启。
+
+更新可再次运行同一安装命令；聊天记录不会被清理。
+
+
 其他 SillyTavern 用户目录可先下载脚本，再传入用户名：
 
 ```powershell
