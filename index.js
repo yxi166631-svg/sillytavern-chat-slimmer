@@ -320,8 +320,7 @@
         STATE.scopeCharacter = null;
         STATE.scopeLabel = '';
         STATE.selected.clear();
-        await doScan();
-        log('已扫描并显示全部角色卡的聊天记录。', 'ok');
+        if (await doScan()) log('已扫描并显示全部角色卡的聊天记录。', 'ok');
     }
 
     async function showAllChats() {
@@ -450,13 +449,15 @@
         log('扫描 data 目录…');
         try {
             const r = await api('/scan');
-            if (!r.ok) { log('扫描失败：' + (r.error || '未知错误'), 'err'); return; }
+            if (!r.ok) { log('扫描失败：' + (r.error || '未知错误'), 'err'); return false; }
             STATE.scan = r;
             renderSummary();
             renderFiles();
             log(`扫描完成：${r.users.length} 个用户目录`);
+            return true;
         } catch (e) {
             log('扫描异常：' + e.message, 'err');
+            return false;
         } finally { setBusy(false); }
     }
 
