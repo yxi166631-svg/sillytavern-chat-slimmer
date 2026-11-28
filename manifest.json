@@ -1,0 +1,12 @@
+{
+    "display_name": "🧹 聊天记录瘦身 Chat Slimmer",
+    "loading_order": 120,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "yxi166631-svg",
+    "version": "1.1.8",
+    "auto_update": false,
+    "description": "SillyTavern 聊天记录瘦身与备份管理。历史快照、历史表格数据和 swipe 元数据默认保留，清理需显式启用。"
+}

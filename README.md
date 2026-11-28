@@ -13,6 +13,15 @@
 - 覆盖模式可先保留 `.pre-slim.bak`。
 - 自动备份支持预演和清理。
 
+## 从「安装扩展程序」安装
+
+在酒馆「扩展管理」→「安装扩展程序」中粘贴仓库地址：
+
+```text
+https://github.com/yxi166631-svg/sillytavern-chat-slimmer
+```
+
+这会安装聊天瘦身的前端面板。该入口只安装第三方前端扩展，不会安装服务端插件；要使用扫描、分析和清理 API，还需在 SillyTavern 根目录运行下方 PowerShell 一键安装器（会同时安装服务端与前端）。完成后重启酒馆并刷新网页。
 ## 一键安装（Windows）
 
 安装最新版到 SillyTavern 的 `data/default-user`，在 PowerShell 粘贴这一行：
