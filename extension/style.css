@@ -1,0 +1,108 @@
+.chat-slimmer-settings .cs-summary { margin: 6px 0 10px; }
+.chat-slimmer-settings .cs-metrics { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.chat-slimmer-settings .cs-metrics > div { display: flex; flex-direction: column; min-width: 100px; }
+.chat-slimmer-settings .cs-k { font-size: 11px; opacity: .65; }
+.chat-slimmer-settings .cs-metrics b { font-size: 17px; line-height: 1.3; }
+.chat-slimmer-settings .cs-metrics small { font-size: 10px; opacity: .55; }
+.chat-slimmer-settings .cs-good { color: #6fd08c; }
+.chat-slimmer-settings .cs-bad { color: #ff7b72; }
+.chat-slimmer-settings .cs-bar { height: 6px; border-radius: 3px; background: rgba(128,128,128,.25); overflow: hidden; }
+.chat-slimmer-settings .cs-bar > i { display: block; height: 100%; background: #6fd08c; transition: width .3s; }
+.chat-slimmer-settings .cs-bar > i.cs-bar-over { background: #ff7b72; }
+.chat-slimmer-settings .cs-hint { font-size: 11px; opacity: .7; margin-top: 4px; }
+.chat-slimmer-settings .cs-current {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 6px; padding: 5px 8px; border-radius: 6px; font-size: 11.5px;
+  background: rgba(74, 144, 217, .12); border: 1px solid rgba(74, 144, 217, .35);
+}
+
+.chat-slimmer-settings .cs-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.chat-slimmer-settings .cs-item { display: inline-flex; align-items: center; gap: 4px; }
+.chat-slimmer-settings .cs-btn {
+  padding: 4px 12px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--SmartThemeBorderColor, #666);
+  background: var(--SmartThemeBlurTintColor, rgba(0,0,0,.25));
+  color: var(--SmartThemeBodyColor, #ddd); font-size: 12px;
+}
+.chat-slimmer-settings .cs-btn:hover:not(:disabled) { filter: brightness(1.25); }
+.chat-slimmer-settings .cs-btn:disabled { opacity: .45; cursor: not-allowed; }
+.chat-slimmer-settings .cs-btn.cs-primary { border-color: #4a90d9; color: #8fc4ef; }
+.chat-slimmer-settings .cs-btn.cs-danger { border-color: #b5564f; color: #ff9a92; }
+.chat-slimmer-settings .cs-mini { padding: 1px 8px; font-size: 11px; }
+
+.chat-slimmer-settings .cs-q {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 15px; height: 15px; padding: 0; border-radius: 50%;
+  font-size: 10px; font-weight: 700; line-height: 1; cursor: pointer;
+  border: 1px solid rgba(160,160,160,.5); background: rgba(128,128,128,.18);
+  color: var(--SmartThemeBodyColor, #ccc); opacity: .78; flex-shrink: 0;
+}
+.chat-slimmer-settings .cs-q:hover { opacity: 1; border-color: #8fc4ef; color: #8fc4ef; }
+
+.chat-slimmer-settings .cs-badge-slim {
+  display: inline-block; margin-right: 5px; padding: 0 4px; border-radius: 3px;
+  font-size: 10px; line-height: 1.4;
+  background: rgba(111, 208, 140, .18); color: #6fd08c; border: 1px solid rgba(111, 208, 140, .4);
+}
+
+.chat-slimmer-settings .cs-chk { display: flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer; }
+.chat-slimmer-settings .cs-num { width: 48px; padding: 1px 4px; font-size: 11px; border-radius: 4px;
+  border: 1px solid var(--SmartThemeBorderColor, #666); background: transparent; color: inherit; }
+.chat-slimmer-settings .cs-warn { color: #e0a458; font-size: 10px; }
+
+.chat-slimmer-settings .cs-rules { margin: 8px 0; }
+.chat-slimmer-settings .cs-rules > summary { cursor: pointer; font-size: 12px; opacity: .85; margin-bottom: 6px; }
+.chat-slimmer-settings .cs-rules-grid { display: flex; flex-direction: column; gap: 5px; padding-left: 4px; }
+
+.chat-slimmer-settings .cs-tablewrap { max-height: 320px; overflow: auto; margin-top: 8px;
+  border: 1px solid var(--SmartThemeBorderColor, #555); border-radius: 6px; }
+.chat-slimmer-settings .cs-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.chat-slimmer-settings .cs-table th { position: sticky; top: 0; text-align: left; padding: 4px 6px;
+  background: var(--SmartThemeBlurTintColor, rgba(0,0,0,.5)); font-weight: 500; opacity: .8; z-index: 1; }
+.chat-slimmer-settings .cs-table td { padding: 3px 6px; border-top: 1px solid rgba(128,128,128,.18); }
+.chat-slimmer-settings .cs-table tr:hover td { background: rgba(128,128,128,.1); }
+.chat-slimmer-settings .cs-name { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-slimmer-settings .cs-ops { white-space: nowrap; }
+.chat-slimmer-settings .cs-ops .cs-btn { margin-right: 4px; }
+.chat-slimmer-settings .cs-dim { opacity: .5; text-align: center; }
+
+.chat-slimmer-settings .cs-log { margin-top: 8px; max-height: 180px; overflow: auto; font-family: Consolas, monospace;
+  font-size: 10.5px; line-height: 1.5; padding: 6px 8px; border-radius: 6px;
+  background: rgba(0,0,0,.25); border: 1px solid rgba(128,128,128,.2); }
+.chat-slimmer-settings .cs-log-line.cs-ok { color: #6fd08c; }
+.chat-slimmer-settings .cs-log-line.cs-err { color: #ff7b72; }
+.chat-slimmer-settings .cs-log-line.cs-warn { color: #e0a458; }
+.chat-slimmer-settings .cs-log-line.cs-dim { opacity: .6; }
+
+.cs-help-backdrop {
+  position: fixed; inset: 0; z-index: 99999;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .55); padding: 16px;
+}
+.cs-help-card {
+  width: min(440px, 100%); border-radius: 10px; padding: 14px 16px;
+  background: var(--SmartThemeBlurTintColor, #1e1f24);
+  color: var(--SmartThemeBodyColor, #e6e6e6);
+  border: 1px solid var(--SmartThemeBorderColor, #555);
+  box-shadow: 0 12px 32px rgba(0,0,0,.55);
+  backdrop-filter: blur(10px);
+}
+.cs-help-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 8px; font-size: 14px;
+}
+.cs-help-close {
+  border: none; background: transparent; color: inherit; font-size: 18px;
+  line-height: 1; cursor: pointer; opacity: .7; padding: 0 4px;
+}
+.cs-help-close:hover { opacity: 1; }
+.cs-help-body { font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; opacity: .92; }
+.chat-slimmer-settings .cs-table tr.cs-current-row td {
+  background: rgba(74, 144, 217, .20);
+  box-shadow: inset 0 1px rgba(74, 144, 217, .38), inset 0 -1px rgba(74, 144, 217, .38);
+}
+.chat-slimmer-settings .cs-table tr.cs-current-row td:first-child {
+  box-shadow: inset 3px 0 #4a90d9, inset 0 1px rgba(74, 144, 217, .38), inset 0 -1px rgba(74, 144, 217, .38);
+}
+
+.chat-slimmer-settings .cs-scope { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:5px 0 8px; padding:5px 8px; border-radius:6px; background:rgba(74,144,217,.10); border:1px solid rgba(74,144,217,.28); font-size:11.5px; }

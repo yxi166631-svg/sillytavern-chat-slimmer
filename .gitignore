@@ -1,0 +1,6 @@
+node_modules/
+*.jsonl
+*.pre-slim.bak
+*.slimtmp
+*.oldtmp
+data/

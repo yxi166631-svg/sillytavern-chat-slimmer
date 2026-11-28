@@ -1,0 +1,9 @@
+{
+    "name": "sillytavern-chat-slimmer",
+    "version": "1.1.8",
+    "description": "SillyTavern chat record slimmer - purge redundant plugin bloat from .jsonl chats",
+    "type": "module",
+    "main": "index.js",
+    "license": "MIT",
+    "author": "yxi166631-svg"
+}
