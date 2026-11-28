@@ -51,8 +51,10 @@ done
 
 if [[ -d "$SERVER_TARGET" ]]; then mv "$SERVER_TARGET" "$BACKUP/server-chat-slimmer"; SERVER_MOVED=1; fi
 if [[ -d "$EXT_TARGET" ]]; then mv "$EXT_TARGET" "$BACKUP/extension-chat-slimmer"; EXT_MOVED=1; fi
-SERVER_INSTALLED=1`ncp -a "$PACKAGE_ROOT/server" "$SERVER_TARGET"
-EXT_INSTALLED=1`ncp -a "$PACKAGE_ROOT/extension" "$EXT_TARGET"
+SERVER_INSTALLED=1
+cp -a "$PACKAGE_ROOT/server" "$SERVER_TARGET"
+EXT_INSTALLED=1
+cp -a "$PACKAGE_ROOT/extension" "$EXT_TARGET"
 rm -f "$SERVER_TARGET/README.md" "$EXT_TARGET/README.md"
 
 cp -f "$TAVERN_ROOT/config.yaml" "$BACKUP/config.yaml"
