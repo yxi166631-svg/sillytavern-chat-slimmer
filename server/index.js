@@ -1,5 +1,5 @@
 /**
- * Chat Slimmer — SillyTavern 服务端插件 v1.1.8
+ * Chat Slimmer — SillyTavern 服务端插件 v1.2.0
  * 扫描 / 分析 / 清理聊天记录中的膨胀冗余字段，并管理 chat 备份与 .pre-slim.bak。
  * 授权：所有文件操作被限制在 SillyTavern/data 目录内。
  */
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
 const DATA_DIR = path.join(ROOT, 'data');
-const VERSION = '1.1.9';
+const VERSION = '1.2.0';
 
 export const info = {
     id: 'chat-slimmer',
@@ -46,6 +46,17 @@ export const RULES_META = [
 ];
 
 const activeFiles = new Set();
+const deletingFiles = new Set();
+
+function lockKey(p) {
+    const resolved = path.resolve(p);
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function isPathWithin(parent, child) {
+    const relative = path.relative(path.resolve(parent), path.resolve(child));
+    return relative !== '' && relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}
 
 /* ─────────────────────────── 工具 ─────────────────────────── */
 
@@ -59,8 +70,39 @@ function guard(p) {
     if (typeof p !== 'string' || !p) throw new Error('缺少 file 参数');
     const abs = path.resolve(p);
     if (!isUnderData(abs)) throw new Error('路径越界：只允许操作 SillyTavern/data 下的文件');
-    if (!abs.endsWith('.jsonl')) throw new Error('只处理 .jsonl 聊天文件');
+    if (!abs.toLowerCase().endsWith('.jsonl')) throw new Error('只处理 .jsonl 聊天文件');
     return abs;
+}
+
+async function guardChatFile(p) {
+    const abs = guard(p);
+    let st;
+    try { st = await fsp.lstat(abs); } catch { throw new Error('聊天文件不存在'); }
+    if (!st.isFile() || st.isSymbolicLink()) throw new Error('目标不是普通聊天文件');
+
+    const users = await listUserDirs();
+    for (const user of users) {
+        if (!user.chatsDir) continue;
+        const chatsRoot = path.resolve(user.chatsDir);
+        if (!isPathWithin(chatsRoot, abs)) continue;
+        // Check the resolved path as well, so a junction/symlink cannot point outside chats.
+        let realData, realRoot, realFile;
+        try {
+            realData = await fsp.realpath(DATA_DIR);
+            realRoot = await fsp.realpath(chatsRoot);
+            realFile = await fsp.realpath(abs);
+        } catch {
+            continue;
+        }
+        // The resolved chat root must remain inside data and still be a chats directory.
+        if (isPathWithin(realData, realRoot)
+            && path.basename(realRoot).toLowerCase() === 'chats'
+            && isPathWithin(realRoot, realFile)
+            && path.extname(abs).toLowerCase() === '.jsonl') {
+            return abs;
+        }
+    }
+    throw new Error('只允许删除 data/*/chats/ 下的 .jsonl 聊天记录');
 }
 
 const mb = (n) => Math.round((n / 1048576) * 100) / 100;
@@ -205,12 +247,13 @@ async function analyzeFile(file, rules = DEFAULT_RULES) {
 /* ─────────────────────────── 清理 ─────────────────────────── */
 
 async function slimFile(file, rules, { overwrite = false, backup = true, verify = true } = {}) {
-    if (activeFiles.has(file)) {
-        const err = new Error('该文件正在清理中，请勿重复操作');
+    const key = lockKey(file);
+    if (activeFiles.has(key) || deletingFiles.has(key)) {
+        const err = new Error('该文件正在清理或删除中，请稍后再试');
         err.statusCode = 409;
         throw err;
     }
-    activeFiles.add(file);
+    activeFiles.add(key);
 
     const t0 = Date.now();
     const tmp = `${file}.${process.pid}.${Date.now()}.slimtmp`;
@@ -403,7 +446,7 @@ async function slimFile(file, rules, { overwrite = false, backup = true, verify 
     } finally {
         if (ws) { try { ws.destroy(); } catch {} }
         if (await exists(tmp)) { try { await fsp.rm(tmp, { force: true }); } catch {} }
-        activeFiles.delete(file);
+        activeFiles.delete(key);
     }
 }
 
@@ -466,6 +509,34 @@ export async function init(router) {
             res.json({ ok: true, report: await analyzeFile(file, rules) });
         } catch (e) {
             res.status(400).json({ ok: false, error: String(e?.message || e) });
+        }
+    });
+
+    // 删除单个聊天文件。服务端再次确认路径位于 data/*/chats/，不接受备份目录。
+    router.post('/delete-chat', async (req, res) => {
+        let file = null;
+        try {
+            file = await guardChatFile(req.body?.file);
+            const requestedName = String(req.body?.name || '');
+            if (!requestedName || requestedName !== path.basename(file)) {
+                return res.status(400).json({ ok: false, error: '文件名确认不匹配' });
+            }
+            const key = lockKey(file);
+            if (activeFiles.has(key) || deletingFiles.has(key)) {
+                const err = new Error('该文件正在清理或删除中，请稍后再试');
+                err.statusCode = 409;
+                throw err;
+            }
+            deletingFiles.add(key);
+            // Re-check immediately after acquiring the lock to reduce race windows.
+            await guardChatFile(file);
+            await fsp.rm(file, { force: false });
+            return res.json({ ok: true, file, name: requestedName });
+        } catch (e) {
+            console.error('[chat-slimmer] delete chat failed', e);
+            res.status(e?.statusCode || 400).json({ ok: false, error: String(e?.message || e) });
+        } finally {
+            if (file) deletingFiles.delete(lockKey(file));
         }
     });
 

@@ -12,6 +12,7 @@
 - 非覆盖模式生成新的 `【已瘦身】…（瘦身）.jsonl` 文件，不覆盖原文件；文件重名时自动递增编号。
 - 覆盖模式可先保留 `.pre-slim.bak`。
 - 自动备份支持预演和清理。
+- 每条聊天记录旁提供「删除」按钮：连续二次确认，并要求输入完整文件名；只删除原聊天 JSONL，不删除 backups。
 
 ## 从「安装扩展程序」安装
 
@@ -145,6 +146,9 @@ POST /api/plugins/chat-slimmer/slim           { file, rules, overwrite, backup, 
 POST /api/plugins/chat-slimmer/slim-all       { rules, minMB, overwrite }
 POST /api/plugins/chat-slimmer/purge-baks     { dryRun }
 POST /api/plugins/chat-slimmer/purge-backups  { keep, dryRun }
+POST /api/plugins/chat-slimmer/delete-chat   { file, name }
 ```
+
+删除按钮仅可操作 `data/*/chats/` 下的 `.jsonl` 聊天文件，不会删除 `backups/`；服务端会再次校验路径和文件名。面板会阻止删除当前正在打开的聊天，请先切换到其他聊天，并确认已有备份。
 
 路径参数仅可访问 SillyTavern `data/` 内的 `.jsonl` 文件。MIT License.

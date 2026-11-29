@@ -1,5 +1,5 @@
 /**
- * Chat Slimmer — 前端面板 v1.1.8
+ * Chat Slimmer — 前端面板 v1.2.0
  * 依赖服务端插件 plugins/chat-slimmer（提供 /api/plugins/chat-slimmer/*）
  */
 (function () {
@@ -79,6 +79,10 @@
         dropEmptyDuplicate: {
             title: '空消息 / 完全重复消息（谨慎）',
             body: '删除正文完全为空，或与上一条消息时间/内容完全重复的冗余楼层。注意：这会减少消息总楼层数，默认不勾选；仅在确认聊天里有异常重复刷屏楼层时使用。',
+        },
+        deleteChat: {
+            title: '删除聊天记录（不可恢复）',
+            body: '删除按钮只针对 data/*/chats/ 下的聊天 JSONL，不会删除 backups。点击后会连续确认两次：第一次确认删除，第二次要求输入完整文件名。删除前请确认已有可用备份；删除当前正在打开的聊天会被阻止。',
         },
         autoBackup: {
             title: '自动备份管理',
@@ -189,13 +193,21 @@
         return normalizeCharacterKey(characterPath);
     }
 
-    function getCurrentChatFileMatch() {
+    function isCurrentChatFile(file) {
         const ctx = getCtx();
         const chatId = ctx?.getCurrentChatId?.();
-        if (!chatId || !STATE.scan) return null;
+        if (!chatId || !file?.name) return false;
         const basename = String(chatId).split(/[\\/]/).pop().replace(/\.jsonl$/i, '');
-        const needle = basename + '.jsonl';
-        return getVisibleFiles().find((file) => file.name === needle) || null;
+        if (file.name.toLowerCase() !== (basename + '.jsonl').toLowerCase()) return false;
+        const character = getCurrentCharacterInfo();
+        // When card identity is unavailable (for example, group chats), protect every
+        // row with the active basename. This favors preventing accidental deletion.
+        return !character || getFileCharacterKey(file) === character.key;
+    }
+
+    function getCurrentChatFileMatch() {
+        if (!STATE.scan) return null;
+        return getVisibleFiles().find(isCurrentChatFile) || null;
     }
     async function api(path, body, method) {
         const opt = { method: method || (body ? 'POST' : 'GET'), headers: headers() };
@@ -417,7 +429,13 @@
             bS.textContent = '清理';
             bS.addEventListener('click', () => doSlim([f.path]));
 
-            td4.appendChild(bA); td4.appendChild(bS);
+            const bD = document.createElement('button');
+            bD.className = 'cs-btn cs-mini cs-danger';
+            bD.textContent = '删除';
+            bD.title = '删除聊天记录（需要二次确认）';
+            bD.addEventListener('click', () => doDeleteChat(f));
+
+            td4.appendChild(bA); td4.appendChild(bS); td4.appendChild(bD);
             tr.appendChild(td4);
             body.appendChild(tr);
         }
@@ -472,6 +490,33 @@
             if (p.topFields?.length) log('  字段大头：' + p.topFields.slice(0, 6).map((x) => `${x.key}=${x.mb}MB`).join('  '));
             if (p.lwbEntries) log(`  LWB_SNAP 快照 ${p.lwbEntries} 份，catgod_oracle ${p.oracleRows} 条`);
         } catch (e) { log('分析异常：' + e.message, 'err'); }
+    }
+
+    async function doDeleteChat(file) {
+        if (!file?.path || !file?.name) return;
+        if (isCurrentChatFile(file)) {
+            log('为避免酒馆内存中的当前聊天被写回，当前正在打开的聊天不能从这里删除；请先切换到其他聊天。', 'warn');
+            return;
+        }
+        if (!confirm(`第一次确认：确定要删除聊天记录「${file.name}」吗？\n\n此操作会直接删除原 JSONL 文件，不会删除 backups，且删除后无法从本插件撤销。`)) return;
+        const typed = prompt(`第二次确认：请输入完整文件名以确认删除：\n\n${file.name}`);
+        if (typed === null) return;
+        if (typed !== file.name) {
+            log('删除已取消：输入的文件名不匹配。', 'warn');
+            return;
+        }
+        setBusy(true);
+        try {
+            const r = await api('/delete-chat', { file: file.path, name: typed });
+            if (!r.ok) { log('删除失败：' + (r.error || '未知错误'), 'err'); return; }
+            STATE.selected.delete(file.path);
+            log('已删除聊天记录：' + file.name, 'ok');
+            await doScan();
+        } catch (e) {
+            log('删除异常：' + e.message, 'err');
+        } finally {
+            setBusy(false);
+        }
     }
 
     async function doSlim(files) {
