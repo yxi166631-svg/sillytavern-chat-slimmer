@@ -1,5 +1,5 @@
 /**
- * Chat Slimmer — SillyTavern 服务端插件 v1.2.0
+ * Chat Slimmer — SillyTavern 服务端插件 v1.3.0
  * 扫描 / 分析 / 清理聊天记录中的膨胀冗余字段，并管理 chat 备份与 .pre-slim.bak。
  * 授权：所有文件操作被限制在 SillyTavern/data 目录内。
  */
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
 const DATA_DIR = path.join(ROOT, 'data');
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 export const info = {
     id: 'chat-slimmer',
@@ -450,11 +450,148 @@ async function slimFile(file, rules, { overwrite = false, backup = true, verify 
     }
 }
 
+/* Backup recovery always creates a new chat; original snapshots stay untouched. */
+async function recoverySource(file, req) {
+    const abs = guard(file);
+    const stat = await fsp.lstat(abs);
+    if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('请选择普通 JSONL 自动备份文件');
+    const realData = await fsp.realpath(DATA_DIR);
+    const realFile = await fsp.realpath(abs);
+    for (const user of await listUserDirs()) {
+        if (!user.backupsDir || !isPathWithin(user.backupsDir, abs)) continue;
+        const root = await fsp.realpath(user.backupsDir);
+        if (!isPathWithin(realData, root) || !isPathWithin(root, realFile)) continue;
+        if (req.user?.directories?.backups && lockKey(req.user.directories.backups) !== lockKey(user.backupsDir)) {
+            throw new Error('请选择当前登录用户的备份');
+        }
+        return { file: abs, user, stat };
+    }
+    throw new Error('请选择 data/<用户>/backups/ 内的 JSONL 自动备份');
+}
+
+async function previewBackup(file) {
+    const handle = await fsp.open(file, 'r');
+    try {
+        const stat = await handle.stat();
+        const length = Math.min(stat.size, 256 * 1024);
+        const buf = Buffer.alloc(length);
+        const { bytesRead } = await handle.read(buf, 0, length, stat.size - length);
+        const lines = buf.subarray(0, bytesRead).toString('utf8').split(/\r?\n/);
+        if (stat.size > length) lines.shift(); // Discard a potentially incomplete first row.
+        const messages = [];
+        for (const line of lines) {
+            try {
+                const row = JSON.parse(line);
+                if (typeof row?.mes !== 'string') continue;
+                messages.push({ name: String(row.name || ''), isUser: !!row.is_user,
+                    date: String(row.send_date || ''), text: row.mes.slice(-1200) });
+            } catch { /* Full validation happens before recovery is published. */ }
+        }
+        return { messages: messages.slice(-8), tailOnly: stat.size > length, mb: mb(stat.size) };
+    } finally { await handle.close(); }
+}
+
+async function validateRecovery(file) {
+    let rows = 0, messages = 0;
+    for await (const line of iterLines(file)) {
+        if (!line.trim()) continue;
+        let row;
+        try { row = JSON.parse(line.replace(/^\uFEFF/, '')); }
+        catch { throw new Error(`备份第 ${rows + 1} 行 JSON 损坏，恢复已中止`); }
+        if (rows === 0) {
+            if (!row || typeof row !== 'object' || !row.chat_metadata || typeof row.chat_metadata !== 'object' || Array.isArray(row.chat_metadata)) {
+                throw new Error('不是可恢复的角色聊天备份（缺少 chat_metadata 头部）；群聊格式暂未支持');
+            }
+        } else {
+            if (!row || typeof row.mes !== 'string') throw new Error(`备份第 ${rows + 1} 行缺少消息正文`);
+            messages++;
+        }
+        rows++;
+    }
+    if (!messages) throw new Error('备份没有可恢复的消息');
+    return messages;
+}
+
+async function fileDigest(file) {
+    const hash = crypto.createHash('sha256');
+    for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+    return hash.digest('hex');
+}
+
+async function restoreBackup(req) {
+    const source = await recoverySource(req.body?.file, req);
+    const character = req.body?.character;
+    if (typeof character !== 'string' || !character.trim() || character === '.' || character === '..'
+        || /[\\/<>:"|?*\x00-\x1f]/.test(character) || /[. ]$/.test(character)) {
+        throw new Error('请选择一个有效的目标角色卡目录');
+    }
+    const chatsRoot = path.join(DATA_DIR, source.user.user, 'chats');
+    const destination = path.join(chatsRoot, character);
+    // Existing character chat folders only: no arbitrary directory creation through this API.
+    const realData = await fsp.realpath(DATA_DIR);
+    const realRoot = await fsp.realpath(chatsRoot);
+    const realDest = await fsp.realpath(destination);
+    if (!isPathWithin(realData, realRoot) || path.basename(realRoot).toLowerCase() !== 'chats'
+        || !isPathWithin(realRoot, realDest) || lockKey(path.dirname(realDest)) !== lockKey(realRoot)
+        || !(await fsp.stat(realDest)).isDirectory()) throw new Error('目标角色聊天目录无效');
+    const key = lockKey(source.file);
+    if (activeFiles.has(key) || deletingFiles.has(key)) throw new Error('备份正在使用中，请稍后再试');
+    activeFiles.add(key);
+    const id = crypto.randomUUID();
+    const temp = path.join(realDest, `.recovery-${id}.tmp`);
+    const name = `恢复-${new Date().toISOString().replace(/[:.]/g, '-')}-${id.slice(0, 8)}.jsonl`;
+    const target = path.join(realDest, name);
+    try {
+        await recoverySource(source.file, req);
+        await fsp.copyFile(source.file, temp, fs.constants.COPYFILE_EXCL);
+        const messages = await validateRecovery(temp);
+        const [sourceHash, restoredHash] = await Promise.all([fileDigest(source.file), fileDigest(temp)]);
+        if (sourceHash !== restoredHash) throw new Error('备份在恢复期间发生变化，请重新选择备份');
+        // link is atomic and fails if target exists; it never replaces another chat.
+        const size = (await fsp.stat(temp)).size;
+        await fsp.link(temp, target);
+        return { ok: true, name, user: source.user.user, character, messages, mb: mb(size) };
+    } finally {
+        try { await fsp.rm(temp, { force: true }); }
+        catch (e) { console.warn('[chat-slimmer] recovery temp cleanup failed', e); }
+        activeFiles.delete(key);
+    }
+}
+
 /* ─────────────────────────── 路由 ─────────────────────────── */
 
 export async function init(router) {
     router.get('/health', (req, res) => {
         res.json({ ok: true, version: VERSION, dataDir: DATA_DIR, rules: RULES_META, defaults: DEFAULT_RULES });
+    });
+
+    router.get('/backups', async (req, res) => {
+        try {
+            const users = [];
+            for (const user of await listUserDirs()) {
+                if (req.user?.directories?.backups && lockKey(req.user.directories.backups) !== lockKey(user.backupsDir || '')) continue;
+                const files = await walkExt(user.backupsDir, '.jsonl');
+                const characters = [];
+                if (user.chatsDir) {
+                    for (const item of await fsp.readdir(user.chatsDir, { withFileTypes: true })) {
+                        if (item.isDirectory()) characters.push(item.name);
+                    }
+                }
+                users.push({ user: user.user, characters: characters.sort(), backups: files.sort((a,b) => b.mtime-a.mtime)
+                    .map(f => ({ path: f.path, name: path.basename(f.path), mb: mb(f.size), mtime: f.mtime })) });
+            }
+            res.json({ ok: true, users });
+        } catch (e) { res.status(400).json({ ok: false, error: String(e.message || e) }); }
+    });
+    router.post('/backup-preview', async (req, res) => {
+        try {
+            const source = await recoverySource(req.body?.file, req);
+            res.json({ ok: true, ...(await previewBackup(source.file)) });
+        } catch (e) { res.status(400).json({ ok: false, error: String(e.message || e) }); }
+    });
+    router.post('/restore-backup', async (req, res) => {
+        try { res.json(await restoreBackup(req)); }
+        catch (e) { res.status(400).json({ ok: false, error: String(e.message || e) }); }
     });
 
     // 扫描所有用户目录下的 chat、.pre-slim.bak 与 backups
@@ -515,6 +652,7 @@ export async function init(router) {
     // 删除单个聊天文件。服务端再次确认路径位于 data/*/chats/，不接受备份目录。
     router.post('/delete-chat', async (req, res) => {
         let file = null;
+        let ownedKey = null;
         try {
             file = await guardChatFile(req.body?.file);
             const requestedName = String(req.body?.name || '');
@@ -528,6 +666,7 @@ export async function init(router) {
                 throw err;
             }
             deletingFiles.add(key);
+            ownedKey = key;
             // Re-check immediately after acquiring the lock to reduce race windows.
             await guardChatFile(file);
             await fsp.rm(file, { force: false });
@@ -536,7 +675,7 @@ export async function init(router) {
             console.error('[chat-slimmer] delete chat failed', e);
             res.status(e?.statusCode || 400).json({ ok: false, error: String(e?.message || e) });
         } finally {
-            if (file) deletingFiles.delete(lockKey(file));
+            if (ownedKey) deletingFiles.delete(ownedKey);
         }
     });
 
@@ -626,7 +765,10 @@ export async function init(router) {
                     const k = /^settings/i.test(base) ? Math.max(keep, 1) : keep;
                     for (const f of arr.slice(k)) { del.push(f.path); delCount++; delBytes += f.size; }
                 }
-                if (!dryRun) for (const p of del) await fsp.rm(p, { force: true });
+                if (!dryRun) for (const p of del) {
+                    if (activeFiles.has(lockKey(p))) throw new Error('有备份正在恢复，请稍后清理备份');
+                    await fsp.rm(p, { force: true });
+                }
                 report.push({
                     user: u.user, groups: groups.size, files: files.length,
                     keepPerChat: keep, deleteCount: delCount, deleteMB: mb(delBytes), dryRun,

@@ -106,3 +106,9 @@
 }
 
 .chat-slimmer-settings .cs-scope { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:5px 0 8px; padding:5px 8px; border-radius:6px; background:rgba(74,144,217,.10); border:1px solid rgba(74,144,217,.28); font-size:11.5px; }
+
+.chat-slimmer-settings .cs-recovery-list { max-height: 420px; overflow: auto; margin: 8px 0; }
+.chat-slimmer-settings .cs-recovery-card { border: 1px solid var(--SmartThemeBorderColor, #666); padding: 8px; margin-bottom: 8px; border-radius: 6px; overflow-wrap: anywhere; font-size: 12px; }
+.chat-slimmer-settings .cs-recovery-preview { white-space: pre-wrap; max-height: 280px; overflow: auto; }
+.chat-slimmer-settings .cs-recovery-card select { max-width: 100%; min-width: 0; color: inherit; background: var(--SmartThemeBlurTintColor, #222); }
+.chat-slimmer-settings #cs-recovery-search { min-width: 0; max-width: 100%; }

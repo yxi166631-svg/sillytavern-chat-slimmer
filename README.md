@@ -136,11 +136,30 @@ $installer = Join-Path $env:TEMP 'install-chat-slimmer.ps1'; Invoke-WebRequest '
 
 自动备份和 `.pre-slim.bak` 也占磁盘空间；面板中的 500 MB 是提示目标，不会自动触发清理。
 
+## 找回丢失的聊天：扫描和恢复自动备份
+
+v1.3.0 增加「找回丢失的聊天 / 自动备份恢复」。旧版本的扫描只统计备份数量和体积；新版可以逐个列出备份、预览末尾消息，并恢复为新聊天。
+
+1. 在 Chat Slimmer 面板展开「找回丢失的聊天 / 自动备份恢复」，点「查找自动备份」。聊天消失后，先查找备份，再决定是否清理旧备份。
+2. 列表显示用户、备份文件名、修改时间和体积，按时间从新到旧排列；可搜索文件名、日期或用户。这里的日期是文件修改时间，复制过的备份时间可能变化。
+3. 点「预览末尾消息」确认内容。为了照顾手机内存，预览只读取末尾 256 KB，最多显示 8 条完整消息，每条最多 1200 字符。单条消息很大时可能没有可显示的完整消息，这不代表备份为空。
+4. 为该备份选择正确的目标角色卡，点「恢复为新聊天」并确认。自动备份名称可能经过哈希或字符替换，所以不会凭文件名自动判断角色。请按预览内容选择。
+5. 恢复成功后，在目标角色卡的「管理聊天文件」打开新生成的 `恢复-时间-编号.jsonl`。若没有显示，关闭并重新打开聊天列表。
+
+恢复会先复制到临时文件，校验完整 JSONL 格式、消息正文和复制前后的 SHA-256，再发布为新聊天；保留原始备份、消息、metadata 和其他字段，不套用瘦身规则，不覆盖任何已有聊天。验证失败会中止恢复。恢复大备份需额外的磁盘空间和一定时间。
+
+当前支持 `data/<用户>/backups/` 内的角色聊天 JSONL，恢复到同一用户下已有的角色聊天目录。目标角色尚无聊天目录时，先在酒馆为它建立一条聊天。群聊备份格式暂未支持；`.pre-slim.bak` 暂不在这个恢复列表内。多用户登录时只列出当前登录用户的备份。
+
+**恢复的前提是备份文件还在，并且其中保存了你要找的内容。** 从未生成、已经被备份清理删除或磁盘损坏的文件，本功能没有可读取的副本；恢复只能回到所选备份保存时的进度。
+
 ## API
 
 ```text
 GET  /api/plugins/chat-slimmer/health
 GET  /api/plugins/chat-slimmer/scan
+GET  /api/plugins/chat-slimmer/backups
+POST /api/plugins/chat-slimmer/backup-preview { file }
+POST /api/plugins/chat-slimmer/restore-backup { file, character }
 POST /api/plugins/chat-slimmer/analyze        { file, rules }
 POST /api/plugins/chat-slimmer/slim           { file, rules, overwrite, backup, verify }
 POST /api/plugins/chat-slimmer/slim-all       { rules, minMB, overwrite }

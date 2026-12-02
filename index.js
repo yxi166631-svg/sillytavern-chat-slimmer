@@ -1,5 +1,5 @@
 /**
- * Chat Slimmer — 前端面板 v1.2.0
+ * Chat Slimmer — 前端面板 v1.3.0
  * 依赖服务端插件 plugins/chat-slimmer（提供 /api/plugins/chat-slimmer/*）
  */
 (function () {
@@ -92,6 +92,7 @@
 
     const STATE = {
         scan: null,
+        recoveryUsers: null,
         rules: { ...DEFAULT_SETTINGS.rules },
         overwrite: false,
         backup: true,
@@ -234,6 +235,8 @@
 
     function setBusy(v) {
         STATE.busy = v;
+        const recoverySearch = document.querySelector('#cs-recovery-search');
+        if (recoverySearch) recoverySearch.disabled = v;
         document.querySelectorAll('.cs-btn').forEach((b) => {
             if (b.dataset.always !== '1') b.disabled = v;
         });
@@ -558,6 +561,87 @@
         }
     }
 
+    async function scanRecoveryBackups() {
+        if (STATE.busy) return;
+        setBusy(true);
+        try {
+            const result = await api('/backups');
+            if (!result.ok) throw new Error(result.error || '查询备份失败');
+            STATE.recoveryUsers = result.users || [];
+            renderRecoveryBackups();
+            const count = STATE.recoveryUsers.reduce((n,u) => n + u.backups.length, 0);
+            log(`找到 ${count} 份自动备份。可预览末尾消息，再选择角色卡恢复为新聊天。`, 'ok');
+        } catch (e) { log('查找备份失败：' + e.message, 'err'); }
+        finally { setBusy(false); }
+    }
+
+    function renderRecoveryBackups() {
+        const host = $('#cs-recovery-list');
+        const query = ($('#cs-recovery-search')?.value || '').trim().toLowerCase();
+        host.replaceChildren();
+        let count = 0;
+        for (const user of STATE.recoveryUsers || []) {
+            for (const file of user.backups || []) {
+                const label = `${user.user} / ${file.name} / ${new Date(file.mtime).toLocaleString()}`;
+                if (query && !label.toLowerCase().includes(query)) continue;
+                count++;
+                const card = document.createElement('div');
+                card.className = 'cs-recovery-card';
+                const title = document.createElement('div');
+                title.textContent = `${label} — ${fmtMB(file.mb)}`;
+                const controls = document.createElement('div');
+                controls.className = 'cs-row';
+                const preview = document.createElement('button');
+                preview.className = 'cs-btn'; preview.textContent = '预览末尾消息';
+                const target = document.createElement('select');
+                target.title = '恢复到哪个角色卡（请先核对备份内容）';
+                const placeholder = document.createElement('option');
+                placeholder.value = ''; placeholder.textContent = '选择恢复目标角色卡';
+                target.appendChild(placeholder);
+                for (const character of user.characters || []) {
+                    const option = document.createElement('option');
+                    option.value = character; option.textContent = character;
+                    target.appendChild(option);
+                }
+                const restore = document.createElement('button');
+                restore.className = 'cs-btn cs-primary'; restore.textContent = '恢复为新聊天';
+                const output = document.createElement('div');
+                output.className = 'cs-recovery-preview';
+                preview.addEventListener('click', async () => {
+                    if (STATE.busy) return;
+                    setBusy(true);
+                    try {
+                        const result = await api('/backup-preview', { file: file.path });
+                        if (!result.ok) throw new Error(result.error || '预览失败');
+                        output.textContent = result.messages.length
+                            ? result.messages.map(m => `${m.name || (m.isUser ? '用户' : '角色')} ${m.date}\n${m.text}`).join('\n\n')
+                            : '末尾 256 KB 中没有完整消息可预览；可直接尝试恢复，恢复前会校验完整文件。';
+                        if (result.tailOnly) output.textContent += '\n\n（仅读取末尾 256 KB，最多显示 8 条，每条最多 1200 字符；不是完整备份内容。）';
+                    } catch (e) { output.textContent = '预览失败：' + e.message; }
+                    finally { setBusy(false); }
+                });
+                restore.addEventListener('click', async () => {
+                    if (STATE.busy) return;
+                    if (!target.value) { log('请先选择恢复目标角色卡。', 'warn'); return; }
+                    if (!confirm(`确认将备份「${file.name}」恢复到角色卡「${target.value}」？\n\n将生成新的聊天文件，保留原备份和已有聊天。请先预览确认这份备份属于该角色。`)) return;
+                    setBusy(true);
+                    try {
+                        const result = await api('/restore-backup', { file: file.path, character: target.value });
+                        if (!result.ok) throw new Error(result.error || '恢复失败');
+                        output.textContent = `恢复成功：${result.name}\n角色目录：${result.character}\n共 ${result.messages} 条消息。请打开该角色卡的「管理聊天文件」选择这份新聊天；若未显示，请重新打开列表。`;
+                        log(`已恢复 ${result.messages} 条消息：${result.name}。原备份保留。`, 'ok');
+                        await doScan();
+                    } catch (e) { output.textContent = '恢复失败：' + e.message; log(output.textContent, 'err'); }
+                    finally { setBusy(false); }
+                });
+                controls.append(preview, target, restore);
+                card.append(title, controls, output);
+                host.appendChild(card);
+            }
+        }
+        if (!count) host.textContent = STATE.recoveryUsers ? '没有匹配的自动备份。可尝试清空搜索词；备份已被删除或从未生成时，本功能没有可恢复文件。' : '点击「查找自动备份」，按时间和预览内容找到丢失的聊天。';
+    }
+
     async function doPurgeBaks() {
         const dry = await api('/purge-baks', { dryRun: true });
         if (!dry.ok) { log('查询 .bak 失败：' + dry.error, 'err'); return; }
@@ -635,6 +719,15 @@
               </div>
             </details>
 
+            <details class="cs-rules">
+              <summary>找回丢失的聊天 / 自动备份恢复</summary>
+              <div class="cs-hint">先预览确认内容，再选择目标角色卡。恢复会创建新聊天，原备份保留；备份清理删除的文件不会出现在这里。暂支持角色聊天，群聊备份暂未支持。角色卡需已有聊天目录。</div>
+              <div class="cs-row">
+                <button id="cs-recovery-scan" class="cs-btn cs-primary">查找自动备份</button>
+                <input id="cs-recovery-search" type="search" placeholder="搜索备份文件名 / 日期 / 用户" aria-label="搜索自动备份">
+              </div>
+              <div id="cs-recovery-list" class="cs-recovery-list">点击「查找自动备份」，查看可恢复文件。</div>
+            </details>
             <div class="cs-tablewrap">
               <table class="cs-table">
                 <thead><tr><th><input type="checkbox" id="cs-select-all" title="全选/全不选"></th><th>文件</th><th>大小</th><th>修改</th><th>操作</th></tr></thead>
@@ -699,6 +792,8 @@
         $('#cs-backup').addEventListener('change', (e) => { STATE.backup = e.target.checked; saveSettings(); });
         $('#cs-keep-lwb').addEventListener('change', () => collectRules());
         $('#cs-keep-oracle').addEventListener('change', () => collectRules());
+        $('#cs-recovery-scan').addEventListener('click', scanRecoveryBackups);
+        $('#cs-recovery-search').addEventListener('input', renderRecoveryBackups);
         $('#cs-bak-dry').addEventListener('click', () => doPurgeBackups(false));
         $('#cs-bak-apply').addEventListener('click', () => doPurgeBackups(true));
 
